@@ -24,6 +24,11 @@
   .msg input{flex:1;min-width:0;font:inherit;font-size:16px;padding:11px 12px;border:1px solid #C7C7CC;border-radius:10px;background:#fff;color:#1D1D1F}
   .msg button{font:inherit;font-size:16px;font-weight:600;padding:11px 18px;border:0;border-radius:10px;background:#007AFF;color:#fff}
   #ea{color:#D70015;font-size:15px;margin-top:10px;min-height:20px}
+  .prw{position:fixed;inset:0;z-index:9;background:rgba(15,16,20,.45);display:flex;align-items:center;justify-content:center;padding:24px}
+  .prc{background:#fff;border-radius:16px;padding:24px;width:100%;max-width:420px;box-sizing:border-box;box-shadow:0 10px 40px rgba(0,0,0,.25);color:#1D1D1F}
+  .prc b{display:block;font-size:20px;font-weight:700}.prc p{margin:6px 0 20px;font-size:15px;color:#5E5E63;overflow-wrap:anywhere}
+  .prb{display:flex;gap:10px}.prb button{flex:1;height:48px;border-radius:12px;font:600 17px -apple-system,system-ui,sans-serif;border:1px solid #E5E5EA;background:#fff;color:#1D1D1F}
+  .prb .pp{background:#007AFF;border-color:#007AFF;color:#fff}.po{display:block;text-align:center;margin-top:14px;font-size:14px;color:#007AFF;text-decoration:none}
 </style>
 </head><body>
 <script>
@@ -60,7 +65,30 @@
         var o = ''; try { o = new URL(e.origin).hostname; } catch (_) {}
         if (!/(^|\.)(google\.com|googleusercontent\.com)$/.test(o)) return;
         if (e.data && e.data.locApp === 'reload') location.reload();
+        if (e.data && e.data.locApp === 'print' && e.data.pdf) showPrint(e.data, e.source);
       });
+      // oapp7h (12/7): iPad home-screen apps cannot print from inside the app frame → the app sends the order PDF here.
+      // This page is the top screen, so a tap on Print opens the iPad share sheet (→ Print) with the PDF.
+      var PR = null;
+      function showPrint(d, src) {
+        var file = null, blob = new Blob([d.pdf], { type: 'application/pdf' }), name = String(d.name || 'Order.pdf').replace(/[\\/:*?"<>|]+/g, ' ');
+        try { file = new File([blob], name, { type: 'application/pdf' }); } catch (_) {}
+        if (PR) { try { URL.revokeObjectURL(PR.url); } catch (_) {} PR.box.remove(); }
+        var url = URL.createObjectURL(blob), box = document.createElement('div');
+        box.className = 'prw';
+        box.innerHTML = '<div class="prc"><b>Print order</b><p></p><div class="prb"><button type="button" class="pc">Close</button><button type="button" class="pp">Print</button></div><a class="po" target="_blank" rel="noopener">Open PDF instead</a></div>';
+        box.querySelector('p').textContent = name;
+        box.querySelector('.po').href = url;
+        document.body.appendChild(box);
+        PR = { box: box, url: url };
+        box.querySelector('.pc').onclick = function () { box.remove(); };
+        box.querySelector('.pp').onclick = function () {
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: name }).then(function () { box.remove(); }, function (er) { if (!er || er.name !== 'AbortError') window.open(url, '_blank'); });
+          } else window.open(url, '_blank');
+        };
+        try { src && src.postMessage({ locApp: 'printShown', id: d.id }, '*'); } catch (_) {}
+      }
     }
   }
 </script>
